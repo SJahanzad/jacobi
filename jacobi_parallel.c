@@ -55,14 +55,20 @@ int main(int argc, char *argv[]) {
       iter++;
 
       // update temperature for next iteration
-      for (int i = 1; i <= m; i++)
-        for (int j = 1; j <= n; j++)
+      #pragma omp parallel for
+      for (int i = 1; i <= m; i++) {
+        #pragma omp parallel for
+        for (int j = 1; j <= n; j++) {
           tnew[i][j] =
               (t[i - 1][j] + t[i + 1][j] + t[i][j - 1] + t[i][j + 1]) / 4.0;
+        }
+      }
 
       // work out maximum difference between old and new temperatures
       diffmax = 0.0;
+      #pragma omp parallel for
       for (int i = 1; i <= m; i++) {
+        #pragma omp parallel for
         for (int j = 1; j <= n; j++) {
           diff = fabs(tnew[i][j] - t[i][j]);
           if (diff > diffmax) {
