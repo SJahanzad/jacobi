@@ -32,21 +32,20 @@ int main(int argc, char *argv[]) {
     }
 
     // fix boundary conditions
-    #pragma omp parallel sections {
-      #pragma omp section {
+    #pragma omp parallel sections 
+    {
+      #pragma omp section
         #pragma omp parallel for
         for (int i = 1; i <= m; i++) {
           t[i][0] = 10.0;
           t[i][n + 1] = 140.0;
         }
-      }
-      #pragma omp section {
+      #pragma omp section
         #pragma omp parallel for
         for (int j = 1; j <= n; j++) {
           t[0][j] = 20.0;
           t[m + 1][j] = 100.0;
         }
-      }
     }
 
     // main loop
