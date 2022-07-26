@@ -4,6 +4,16 @@
 #include <sys/time.h>
 #include <time.h>
 
+#define BLOCK_SIZE 128
+
+__global__ void jacobi_init(double *g_odata, int n) {
+  // extern __shared__ float sdata[];
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  // printf("%d %d %d %d\n", blockIdx.x, blockDim.x, threadIdx.x, i);
+  if (i < n)
+    g_odata[i] = 30.0;
+}
+
 int main(int argc, char *argv[]) {
 
   struct timeval startTime, stopTime;
@@ -13,19 +23,38 @@ int main(int argc, char *argv[]) {
   double tol; // = 0.0001;
   long totalTime;
 
+  m = 100; 
+  n = 100; 
+  tol = 0.01; 
+/* TODO: uncomment this
   m = atoi(argv[1]);
   n = atoi(argv[2]);
-  tol = atof(argv[3]);
+  tol = atof(argv[3]); */
 
   double t[m + 2][n + 2], tnew[m + 1][n + 1], diff, diffmax;
+
+  const int MAX_SIZE = (m + 2) * (n + 2);
+
+  int size_of_max = MAX_SIZE * sizeof(double);
+  double *s_dev;
+  cudaMalloc((void **) &s_dev, size_of_max);
+
+  int grid_size = (MAX_SIZE / BLOCK_SIZE);
+
+  // cudaEventRecord(start);
+  // jacobi_init<<<grid_size,BLOCK_SIZE,BLOCK_SIZE*sizeof(double)>>>(s_dev, MAX_SIZE);
+  // cudaEventRecord(stop);
 
   for (int z = 0; z < 11; z++) {
     gettimeofday(&startTime, NULL);
 
     // initialise temperature array
-    for (int i = 0; i < m + 2; i++)
-      for (int j = 0; j < n + 2; j++)
-        t[i][j] = 30.0;
+    // for (int i = 0; i < m + 2; i++)
+    //   for (int j = 0; j < n + 2; j++)
+    //     t[i][j] = 30.0;
+    jacobi_init<<<grid_size,BLOCK_SIZE>>>(s_dev, MAX_SIZE);
+    cudaDeviceSynchronize();
+    cudaMemcpy(t, s_dev, size_of_max, cudaMemcpyDeviceToHost);
 
     // fix boundary conditions
     for (int i = 1; i <= m; i++) {
@@ -68,4 +97,5 @@ int main(int argc, char *argv[]) {
 
     printf("%ld\n", totalTime);
   }
+  cudaFree(s_dev);
 }
