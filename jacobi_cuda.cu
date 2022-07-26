@@ -1,4 +1,3 @@
-%%cu
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,10 +7,22 @@
 #define BLOCK_SIZE 128
 
 __global__ void jacobi_init(double *g_odata, int n) {
-  // extern __shared__ float sdata[];
   int i = blockIdx.x * blockDim.x + threadIdx.x;
   if (i < n)
     g_odata[i] = 30.0;
+}
+
+__global__ void jacobi_update(double *t, double *tnew, int m, int n, int max) {
+  extern __shared__ float sdata[];
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < max)
+    sdata[i] = t[i];
+
+  __syncthreads();
+
+  int k = (m + 1) * (n + 1);
+  if (i < k)
+    tnew[i] = (sdata[i - m] + sdata[i + m] + sdata[i - 1] + sdata[i + 1]) / 4;
 }
 
 __global__ void jacobi_diff(double *arr1, double *arr2, double *out, int n) {
@@ -24,7 +35,6 @@ __global__ void jacobi_diff(double *arr1, double *arr2, double *out, int n) {
 }
 
 int main(int argc, char *argv[]) {
-      printf("here0");
 
   struct timeval startTime, stopTime;
 
@@ -35,7 +45,7 @@ int main(int argc, char *argv[]) {
 
   m = 100; 
   n = 100; 
-  tol = 0.01; 
+  tol = 0.001; 
 /* TODO: uncomment this
   m = atoi(argv[1]);
   n = atoi(argv[2]);
@@ -53,10 +63,6 @@ int main(int argc, char *argv[]) {
   cudaMalloc((void **) &tnew_cuda, size_of_max);
 
   int grid_size = (MAX_SIZE / BLOCK_SIZE);
-
-  // cudaEventRecord(start);
-  // jacobi_init<<<grid_size,BLOCK_SIZE,BLOCK_SIZE*sizeof(double)>>>(s_dev, MAX_SIZE);
-  // cudaEventRecord(stop);
 
   for (int z = 0; z < 11; z++) {
     gettimeofday(&startTime, NULL);
@@ -82,11 +88,13 @@ int main(int argc, char *argv[]) {
     while (diffmax > tol) {
       iter++;
 
+      cudaMemcpy(t_cuda, t, size_of_max, cudaMemcpyHostToDevice);
+      cudaMemcpy(tnew_cuda, tnew, size_of_max, cudaMemcpyHostToDevice);
+
       // update temperature for next iteration
-      for (int i = 1; i <= m; i++)
-        for (int j = 1; j <= n; j++)
-          tnew[i][j] =
-              (t[i - 1][j] + t[i + 1][j] + t[i][j - 1] + t[i][j + 1]) / 4.0;
+      jacobi_update<<<grid_size,BLOCK_SIZE>>>(t_cuda, tnew_cuda, m, n, MAX_SIZE);
+      cudaDeviceSynchronize();
+      cudaMemcpy(tnew, tnew_cuda, size_of_max, cudaMemcpyDeviceToHost);
     
       cudaMemcpy(t_cuda, t, size_of_max, cudaMemcpyHostToDevice);
       cudaMemcpy(tnew_cuda, tnew, size_of_max, cudaMemcpyHostToDevice);
