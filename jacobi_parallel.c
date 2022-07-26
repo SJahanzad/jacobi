@@ -4,8 +4,9 @@
 #include <sys/time.h>
 #include <time.h>
 
-int main(int argc, char *argv[]) {
+#define NUM_THREADS 16
 
+int main(int argc, char *argv[]) {
   struct timeval startTime, stopTime;
 
   int m;
@@ -22,32 +23,29 @@ int main(int argc, char *argv[]) {
   for (int z = 0; z < 11; z++) {
     gettimeofday(&startTime, NULL);
 
-    // initialise temperature array
-    #pragma omp parallel for
-    for (int i = 0; i < m + 2; i++) {
-      #pragma omp parallel for
-      for (int j = 0; j < n + 2; j++) {
-        t[i][j] = 30.0;
+    #pragma omp parallel num_threads(NUM_THREADS)
+    {
+      // initialise temperature array
+      #pragma omp for
+      for (int i = 0; i < m + 2; i++) {
+        for (int j = 0; j < n + 2; j++) {
+          t[i][j] = 30.0;
+        }
+      }
+      // fix boundary conditions
+      #pragma omp for nowait
+      for (int i = 1; i <= m; i++) {
+        t[i][0] = 10.0;
+        t[i][n + 1] = 140.0;
+      }
+      #pragma omp for
+      for (int j = 1; j <= n; j++) {
+        t[0][j] = 20.0;
+        t[m + 1][j] = 100.0;
       }
     }
 
-    // fix boundary conditions
-    #pragma omp parallel sections 
-    {
-      #pragma omp section
-        #pragma omp parallel for
-        for (int i = 1; i <= m; i++) {
-          t[i][0] = 10.0;
-          t[i][n + 1] = 140.0;
-        }
-      #pragma omp section
-        #pragma omp parallel for
-        for (int j = 1; j <= n; j++) {
-          t[0][j] = 20.0;
-          t[m + 1][j] = 100.0;
-        }
-    }
-
+    
     // main loop
     int iter = 0;
     diffmax = 1000000.0;
@@ -55,9 +53,8 @@ int main(int argc, char *argv[]) {
       iter++;
 
       // update temperature for next iteration
-      #pragma omp parallel for
+      #pragma omp parallel for num_threads(NUM_THREADS)
       for (int i = 1; i <= m; i++) {
-        #pragma omp parallel for
         for (int j = 1; j <= n; j++) {
           tnew[i][j] =
               (t[i - 1][j] + t[i + 1][j] + t[i][j - 1] + t[i][j + 1]) / 4.0;
@@ -66,9 +63,8 @@ int main(int argc, char *argv[]) {
 
       // work out maximum difference between old and new temperatures
       diffmax = 0.0;
-      #pragma omp parallel for
+      #pragma omp parallel for num_threads(NUM_THREADS)
       for (int i = 1; i <= m; i++) {
-        #pragma omp parallel for
         for (int j = 1; j <= n; j++) {
           diff = fabs(tnew[i][j] - t[i][j]);
           if (diff > diffmax) {
