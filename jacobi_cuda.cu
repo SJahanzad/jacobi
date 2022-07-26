@@ -5,6 +5,12 @@
 #include <sys/time.h>
 #include <time.h>
 
+__global__ void init(float *g_idata, float *g_odata, int n) {
+  extern __shared__ float sdata[];
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  
+}
+
 int main(int argc, char *argv[]) {
 
   struct timeval startTime, stopTime;
@@ -13,7 +19,6 @@ int main(int argc, char *argv[]) {
   int n;
   double tol; // = 0.0001;
   long totalTime;
-
 
   m = 100; 
   n = 100; 
